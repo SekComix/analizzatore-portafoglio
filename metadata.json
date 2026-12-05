@@ -1,0 +1,6 @@
+{
+  "name": "Analisi Portafoglio Familiare",
+  "description": "Strumento personale per analizzare portafogli di investimento, stimare i costi annui e confrontare i rendimenti con un ETF globale.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
