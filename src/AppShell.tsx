@@ -5,11 +5,13 @@ import {
   Bell,
   BookOpen,
   Briefcase,
+  Bug,
   ClipboardList,
   Coins,
   FileText,
   HardDrive,
   History,
+  Image as ImageIcon,
   Landmark,
   LayoutDashboard,
   Library,
@@ -25,6 +27,20 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import {
+  CUSTOM_LOGO_EVENT,
+  DEFAULT_BANNER_SUBTITLE,
+  clientConfig,
+  getLogoHeightClass,
+  getStoredBannerLogo,
+  getStoredFooterLogo,
+} from './clientConfig';
+import { developerConfig } from './developerConfig';
+import {
+  DEBUG_MODE_EVENT,
+  getStoredDebugMode,
+  setDebugMode,
+} from './flags';
 
 export type ShellTab =
   | 'dashboard'
@@ -37,6 +53,7 @@ export type ShellTab =
   | 'cripto'
   | 'manuale'
   | 'strumenti-aspetto'
+  | 'strumenti-brand-logo'
   | 'strumenti-backup'
   | 'strumenti-profilo-test'
   | 'strumenti-backlog';
@@ -53,10 +70,12 @@ const isStrumentiTab = (
   tab: ShellTab
 ): tab is
   | 'strumenti-aspetto'
+  | 'strumenti-brand-logo'
   | 'strumenti-backup'
   | 'strumenti-profilo-test'
   | 'strumenti-backlog' =>
   tab === 'strumenti-aspetto' ||
+  tab === 'strumenti-brand-logo' ||
   tab === 'strumenti-backup' ||
   tab === 'strumenti-profilo-test' ||
   tab === 'strumenti-backlog';
@@ -83,8 +102,7 @@ interface AppShellProps {
   backupBadge?: React.ReactNode;
   portfolioSelector?: React.ReactNode;
   activePortfolioAlertsCount?: number;
-  showProfiloTest?: boolean;
-  showBacklog?: boolean;
+  debugMode?: boolean;
   children: React.ReactNode;
 }
 
@@ -118,6 +136,7 @@ type PortfolioTabId = Exclude<
   | 'cripto'
   | 'manuale'
   | 'strumenti-aspetto'
+  | 'strumenti-brand-logo'
   | 'strumenti-backup'
   | 'strumenti-profilo-test'
   | 'strumenti-backlog'
@@ -150,28 +169,40 @@ const RISORSE_NAV_ITEMS: RisorseNavItem[] = [
   { id: 'manuale', label: 'Manuale', icon: FileText, isPlaceholder: true },
 ];
 
+type StrumentiTabId =
+  | 'strumenti-aspetto'
+  | 'strumenti-brand-logo'
+  | 'strumenti-backup'
+  | 'strumenti-profilo-test'
+  | 'strumenti-backlog';
+
 interface StrumentiNavItem {
-  id:
-    | 'strumenti-aspetto'
-    | 'strumenti-backup'
-    | 'strumenti-profilo-test'
-    | 'strumenti-backlog';
+  id: StrumentiTabId;
   label: string;
   icon: LucideIconComponent;
+  debugOnly?: boolean;
 }
 
 const STRUMENTI_NAV_ITEMS: StrumentiNavItem[] = [
   { id: 'strumenti-aspetto', label: 'Tema', icon: Palette },
+  {
+    id: 'strumenti-brand-logo',
+    label: 'Brand e logo',
+    icon: ImageIcon,
+    debugOnly: true,
+  },
   { id: 'strumenti-backup', label: 'Backup e ripristino', icon: HardDrive },
   {
     id: 'strumenti-profilo-test',
     label: 'Profilo Cliente (test)',
     icon: UserCheck,
+    debugOnly: true,
   },
   {
     id: 'strumenti-backlog',
     label: 'Backlog / Roadmap',
     icon: ClipboardList,
+    debugOnly: true,
   },
 ];
 
@@ -197,14 +228,61 @@ export function AppShell({
   backupBadge,
   portfolioSelector,
   activePortfolioAlertsCount = 0,
-  showProfiloTest = false,
-  showBacklog = false,
+  debugMode = false,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [placeholderArea, setPlaceholderArea] = useState<
     null | 'mercati' | 'notizie'
   >(null);
+  const [storedBannerLogoUrl, setStoredBannerLogoUrl] = useState<string>(() =>
+    getStoredBannerLogo()
+  );
+  const [storedFooterLogoUrl, setStoredFooterLogoUrl] = useState<string>(() =>
+    getStoredFooterLogo()
+  );
+  const [storedDebugMode, setStoredDebugMode] = useState<boolean>(() =>
+    getStoredDebugMode()
+  );
+
+  useEffect(() => {
+    const syncStoredDebug = () => setStoredDebugMode(getStoredDebugMode());
+    window.addEventListener(DEBUG_MODE_EVENT, syncStoredDebug);
+    window.addEventListener('storage', syncStoredDebug);
+    return () => {
+      window.removeEventListener(DEBUG_MODE_EVENT, syncStoredDebug);
+      window.removeEventListener('storage', syncStoredDebug);
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncLogos = () => {
+      setStoredBannerLogoUrl(getStoredBannerLogo());
+      setStoredFooterLogoUrl(getStoredFooterLogo());
+    };
+    window.addEventListener(CUSTOM_LOGO_EVENT, syncLogos);
+    window.addEventListener('storage', syncLogos);
+    return () => {
+      window.removeEventListener(CUSTOM_LOGO_EVENT, syncLogos);
+      window.removeEventListener('storage', syncLogos);
+    };
+  }, []);
+
+  // Banner: legge da logo_banner_url (localStorage) o da clientConfig.logoUrl (altrimenti placeholder)
+  const effectiveLogoUrl =
+    storedBannerLogoUrl.trim() || clientConfig.logoUrl.trim();
+  const logoHeightClass = getLogoHeightClass(clientConfig.logoHeight);
+  const bannerSubtitle =
+    clientConfig.mottoBanner.trim() || DEFAULT_BANNER_SUBTITLE;
+
+  // Footer: legge da logo_footer_url (localStorage) o da developerConfig.developerLogoUrl (mai da banner/clientConfig)
+  const developerLogoUrl =
+    storedFooterLogoUrl.trim() || developerConfig.developerLogoUrl.trim();
+  const footerMotto = developerConfig.developerFooterMotto.trim();
+  const footerCopyright = developerConfig.developerCopyright.trim();
+  const developerCreditLine = developerConfig.developerCreditLine.trim();
+  const developerCompanyLine = developerConfig.developerCompanyLine.trim();
+  const developerContactLine = developerConfig.developerContactLine.trim();
 
   // Clear placeholder view whenever external tab navigation occurs (e.g. clicking BackupBadge)
   useEffect(() => {
@@ -296,13 +374,7 @@ export function AppShell({
     onNavigateTab(tab);
   };
 
-  const handleSelectStrumentiNav = (
-    tab:
-      | 'strumenti-aspetto'
-      | 'strumenti-backup'
-      | 'strumenti-profilo-test'
-      | 'strumenti-backlog'
-  ) => {
+  const handleSelectStrumentiNav = (tab: StrumentiTabId) => {
     setMobileMenuOpen(false);
     setPlaceholderArea(null);
     onNavigateTab(tab);
@@ -423,11 +495,9 @@ export function AppShell({
     }
 
     if (activeMacroArea === 'strumenti') {
-      const visibleStrumentiItems = STRUMENTI_NAV_ITEMS.filter((item) => {
-        if (item.id === 'strumenti-profilo-test') return showProfiloTest;
-        if (item.id === 'strumenti-backlog') return showBacklog;
-        return true;
-      });
+      const visibleStrumentiItems = debugMode
+        ? STRUMENTI_NAV_ITEMS
+        : STRUMENTI_NAV_ITEMS.filter((item) => !item.debugOnly);
       return (
         <nav
           aria-label={
@@ -437,6 +507,59 @@ export function AppShell({
           }
           className="flex h-full flex-1 flex-col items-center gap-2 overflow-y-auto p-2"
         >
+          <button
+            type="button"
+            role="switch"
+            aria-checked={storedDebugMode}
+            aria-label="Modalità Debug"
+            title={
+              storedDebugMode
+                ? 'Modalità Debug attiva (clicca per disattivare)'
+                : 'Modalità Debug disattiva (clicca per attivare)'
+            }
+            onClick={() => setDebugMode(!storedDebugMode)}
+            className={`relative flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:focus-visible:outline-[#C4A55A] ${
+              isMobileDrawer
+                ? 'min-h-20 w-full px-1.5 py-2'
+                : 'min-h-20 w-full px-1 py-2 lg:px-1.5'
+            } ${
+              storedDebugMode
+                ? 'border-amber-300 bg-amber-50 font-semibold text-amber-900 shadow-xs dark:border-[#C4A55A]/50 dark:bg-[#C4A55A]/15 dark:text-[#C4A55A]'
+                : 'border-slate-200 bg-white/70 text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-slate-100'
+            }`}
+          >
+            <div className="flex items-center gap-1.5">
+              <Bug
+                size={16}
+                strokeWidth={2}
+                className={
+                  storedDebugMode
+                    ? 'shrink-0 text-amber-700 dark:text-[#C4A55A]'
+                    : 'shrink-0 text-slate-500 dark:text-slate-400'
+                }
+                aria-hidden={true}
+              />
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                  storedDebugMode
+                    ? 'bg-amber-500 dark:bg-[#C4A55A]'
+                    : 'bg-slate-300 dark:bg-slate-600'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-xs transition-transform ${
+                    storedDebugMode ? 'translate-x-3.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </span>
+            </div>
+            <span className={tileLabelClass}>Modalità Debug</span>
+          </button>
+          <div
+            className="w-full border-t border-slate-200 dark:border-slate-700"
+            role="separator"
+          />
           {visibleStrumentiItems.map((item) => {
             const Icon = item.icon;
             const isActive = !isPlaceholderView && activeTab === item.id;
@@ -556,10 +679,9 @@ export function AppShell({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      {/* FUTURO: Top Banner Plancia di Regia */}
       {!isTradingView && (
-        <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-3 dark:border-slate-700 dark:bg-slate-800 sm:px-4">
-          {/* Sinistra: Hamburger mobile + Logo + nome app */}
+        <header className="relative z-20 flex min-h-[80px] shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800 sm:px-4 print:hidden">
+          {/* Sinistra: Hamburger mobile + Logo + nome app + versione */}
           <div className="flex min-w-0 shrink-0 items-center gap-2">
             <button
               type="button"
@@ -574,20 +696,50 @@ export function AppShell({
             <button
               type="button"
               onClick={() => handleSelectMacroArea('dashboard')}
-              title="Portfolio Analyzer"
-              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg text-left transition-colors duration-150 hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:hover:text-[#C4A55A] dark:focus-visible:outline-[#C4A55A]"
+              title={`Analizzatore di Portafoglio — ${bannerSubtitle}`}
+              className="flex min-w-0 shrink-0 cursor-pointer items-center rounded-lg text-left transition-colors duration-150 hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:hover:text-[#C4A55A] dark:focus-visible:outline-[#C4A55A]"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white shadow-xs dark:bg-[#C4A55A] dark:text-slate-900"
-              >
-                PA
+              {effectiveLogoUrl ? (
+                <span className="mr-4 inline-flex shrink-0 items-center p-1 sm:p-2">
+                  <img
+                    src={effectiveLogoUrl}
+                    alt="Analizzatore di Portafoglio"
+                    className={`block w-auto max-w-none shrink-0 object-contain ${logoHeightClass}`}
+                  />
+                </span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="mr-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white shadow-xs dark:bg-[#C4A55A] dark:text-slate-900 sm:h-11 sm:w-11"
+                >
+                  AP
+                </span>
+              )}
+              <span className="hidden min-w-0 flex-col xl:inline-flex">
+                <span className="inline-flex items-baseline gap-1.5">
+                  <span className="truncate text-sm font-bold leading-tight tracking-tight text-slate-900 dark:text-slate-100">
+                    Analizzatore di Portafoglio
+                  </span>
+                  <span className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    v1.0.0
+                  </span>
+                </span>
+                <span className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+                  {bannerSubtitle}
+                </span>
               </span>
-              <span className="hidden truncate text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 xl:inline xl:text-base">
-                Portfolio Analyzer
-              </span>
-              <span className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 md:hidden">
-                Portfolio Analyzer
+              <span className="inline-flex min-w-0 flex-col md:hidden">
+                <span className="inline-flex items-baseline gap-1.5">
+                  <span className="truncate text-sm font-bold leading-tight tracking-tight text-slate-900 dark:text-slate-100">
+                    Analizzatore di Portafoglio
+                  </span>
+                  <span className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    v1.0.0
+                  </span>
+                </span>
+                <span className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+                  {bannerSubtitle}
+                </span>
               </span>
             </button>
           </div>
@@ -727,7 +879,6 @@ export function AppShell({
 
       {/* CORPO: SIDEBAR A TILE QUADRATI (w-24 desktop, w-20 tablet, senza scroll) + CONTENUTO (unico overflow-y-auto) */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* FUTURO: Sidebar può essere colorata con accentColor Plancia */}
         {showContextualSidebar && (
           <aside className="hidden h-full shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800 md:flex md:w-20 lg:w-24">
             {renderSidebarContent(false)}
@@ -749,12 +900,21 @@ export function AppShell({
             />
             <aside className="relative z-10 flex h-full w-28 flex-col overflow-hidden border-r border-slate-200 bg-slate-100 shadow-xl dark:border-slate-700 dark:bg-slate-800">
               <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-100 px-3 dark:border-slate-700 dark:bg-slate-800">
-                <span
-                  aria-hidden="true"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white dark:bg-[#C4A55A] dark:text-slate-900"
-                >
-                  PA
-                </span>
+                {effectiveLogoUrl ? (
+                  <img
+                    src={effectiveLogoUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-7 w-auto max-w-[64px] shrink-0 object-contain"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white dark:bg-[#C4A55A] dark:text-slate-900"
+                  >
+                    AP
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
@@ -798,6 +958,52 @@ export function AppShell({
           )}
         </main>
       </div>
+
+      {/* Foot Bar fisso dello sviluppatore (indipendente da clientConfig) */}
+      {!isTradingView && (
+        <footer className="flex min-h-[96px] shrink-0 items-center border-t border-slate-200 bg-slate-100 px-3 py-3 text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 sm:px-4 print:hidden">
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="min-w-0 space-y-0.5 leading-snug">
+              {(developerCompanyLine || developerContactLine) && (
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-600 dark:text-slate-300">
+                  {developerCompanyLine && (
+                    <span className="font-semibold">{developerCompanyLine}</span>
+                  )}
+                  {developerCompanyLine && developerContactLine && (
+                    <span aria-hidden="true">·</span>
+                  )}
+                  {developerContactLine && <span>{developerContactLine}</span>}
+                </p>
+              )}
+              {footerMotto && <p>{footerMotto}</p>}
+              {developerCreditLine && (
+                <p className="font-medium text-slate-600 dark:text-slate-300">
+                  {developerCreditLine}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center leading-snug">
+              {developerLogoUrl ? (
+                <span className="mr-3 inline-flex shrink-0 items-center p-2">
+                  <img
+                    src={developerLogoUrl}
+                    alt={developerConfig.developerName}
+                    className="block h-8 w-auto max-w-none shrink-0 object-contain sm:h-12"
+                  />
+                </span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-700 text-[11px] font-bold text-white shadow-xs dark:bg-[#C4A55A] dark:text-slate-900 sm:h-10 sm:w-10"
+                >
+                  AP
+                </span>
+              )}
+              <p>{footerCopyright}</p>
+            </div>
+          </div>
+        </footer>
+      )}
 
       {/* Pulsante flottante "Torna su" (visibile solo quando <main> scrolla > 300px) */}
       {showScrollTop && (

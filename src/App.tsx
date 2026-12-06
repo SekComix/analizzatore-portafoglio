@@ -94,9 +94,15 @@ import {
   type BackupMeta,
 } from './BackupModal';
 import { StrumentiAspettoView } from './StrumentiAspettoView';
+import { StrumentiBrandLogoView } from './StrumentiBrandLogoView';
 import { StrumentiProfiloTestView } from './StrumentiProfiloTestView';
 import { StrumentiBacklogView } from './StrumentiBacklogView';
-import { useRegiaContext } from './regia/RegiaContext';
+import {
+  DEBUG_MODE_EVENT,
+  getStoredDebugMode,
+  hasDebugUrlParam,
+  setDebugMode,
+} from './flags';
 import { ImparaView } from './ImparaView';
 import { CriptoView } from './CriptoView';
 import {
@@ -243,6 +249,7 @@ type AppTab =
   | 'cripto'
   | 'manuale'
   | 'strumenti-aspetto'
+  | 'strumenti-brand-logo'
   | 'strumenti-backup'
   | 'strumenti-profilo-test'
   | 'strumenti-backlog';
@@ -384,12 +391,12 @@ const PORTFOLIO_COLOR_DOT_MAP: Record<PortfolioColor, string> = {
 };
 
 const PORTFOLIO_COLOR_BORDER_LEFT_MAP: Record<PortfolioColor, string> = {
-  blue: 'border-l-blue-500',
-  green: 'border-l-emerald-500',
-  purple: 'border-l-purple-500',
-  orange: 'border-l-orange-500',
-  red: 'border-l-red-500',
-  gray: 'border-l-slate-500',
+  blue: 'border-l-blue-500 dark:border-l-blue-400',
+  green: 'border-l-emerald-500 dark:border-l-emerald-400',
+  purple: 'border-l-purple-500 dark:border-l-purple-400',
+  orange: 'border-l-orange-500 dark:border-l-orange-400',
+  red: 'border-l-red-500 dark:border-l-red-400',
+  gray: 'border-l-slate-500 dark:border-l-slate-400',
 };
 
 const CATEGORIES: AssetCategory[] = [
@@ -501,23 +508,6 @@ const createRowId = (): string => {
     return crypto.randomUUID();
   }
   return `riga-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-};
-
-const isDebugQueryEnabled = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('debug') === 'true') return true;
-    if (window.location.hash && window.location.hash.includes('?')) {
-      const hashQuery = window.location.hash.slice(
-        window.location.hash.indexOf('?')
-      );
-      if (new URLSearchParams(hashQuery).get('debug') === 'true') return true;
-    }
-  } catch {
-    // Ignore URL parsing errors
-  }
-  return false;
 };
 
 const sanitizeNumber = (value: unknown, fallback = 0): number => {
@@ -3847,7 +3837,7 @@ function DashboardView({
             onOpenPortfolio(meta.id);
           }
         }}
-        className={`flex cursor-pointer flex-col justify-between rounded-lg border border-slate-200 border-l-4 ${PORTFOLIO_COLOR_BORDER_LEFT_MAP[meta.color]} bg-white transition-all duration-150 hover:-translate-y-0.5 hover:border-t-slate-300 hover:border-r-slate-300 hover:border-b-slate-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-t-slate-600 dark:hover:border-r-slate-600 dark:hover:border-b-slate-600 dark:focus-visible:outline-[#C4A55A] ${
+        className={`flex cursor-pointer flex-col justify-between rounded-lg border border-t-slate-200 border-r-slate-200 border-b-slate-200 border-l-4 ${PORTFOLIO_COLOR_BORDER_LEFT_MAP[meta.color]} bg-white transition-all duration-150 hover:-translate-y-0.5 hover:border-t-slate-300 hover:border-r-slate-300 hover:border-b-slate-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-t-slate-700 dark:border-r-slate-700 dark:border-b-slate-700 dark:bg-slate-800 dark:hover:border-t-slate-600 dark:hover:border-r-slate-600 dark:hover:border-b-slate-600 dark:focus-visible:outline-[#C4A55A] ${
           tradingMode ? 'p-2' : 'px-4 py-3.5'
         }`}
       >
@@ -4421,30 +4411,35 @@ export default function App() {
   const [backupMeta, setBackupMeta] = useState<BackupMeta | null>(() =>
     loadBackupMeta()
   );
-  const { mode: regiaMode } = useRegiaContext();
-  const isStudioMode = regiaMode === 'studio';
   const [navigationKey, setNavigationKey] = useState(0);
-  const [isDebugMode, setIsDebugMode] = useState<boolean>(() =>
-    isDebugQueryEnabled()
+  const [debugMode, setDebugModeState] = useState<boolean>(
+    () => hasDebugUrlParam() || getStoredDebugMode()
   );
 
   useEffect(() => {
-    const syncDebugFlag = () => {
-      setIsDebugMode(isDebugQueryEnabled());
-    };
-    window.addEventListener('popstate', syncDebugFlag);
-    window.addEventListener('hashchange', syncDebugFlag);
+    if (hasDebugUrlParam() && !getStoredDebugMode()) {
+      setDebugMode(true);
+    }
+    const syncDebugMode = () => setDebugModeState(getStoredDebugMode());
+    window.addEventListener(DEBUG_MODE_EVENT, syncDebugMode);
+    window.addEventListener('storage', syncDebugMode);
     return () => {
-      window.removeEventListener('popstate', syncDebugFlag);
-      window.removeEventListener('hashchange', syncDebugFlag);
+      window.removeEventListener(DEBUG_MODE_EVENT, syncDebugMode);
+      window.removeEventListener('storage', syncDebugMode);
     };
   }, []);
 
   useEffect(() => {
-    if (!isStudioMode && activeTab === 'strumenti-backlog') {
+    if (
+      !debugMode &&
+      (activeTab === 'strumenti-brand-logo' ||
+        activeTab === 'strumenti-profilo-test' ||
+        activeTab === 'strumenti-backlog')
+    ) {
       setActiveTab('strumenti-aspetto');
     }
-  }, [isStudioMode, activeTab]);
+  }, [debugMode, activeTab]);
+
   const [backupRestoreError, setBackupRestoreError] = useState<string | null>(
     null
   );
@@ -6098,6 +6093,7 @@ export default function App() {
     if (
       tab === 'dashboard' ||
       tab === 'strumenti-aspetto' ||
+      tab === 'strumenti-brand-logo' ||
       tab === 'strumenti-backup' ||
       tab === 'strumenti-profilo-test' ||
       tab === 'strumenti-backlog'
@@ -6820,6 +6816,7 @@ export default function App() {
         showTradingControls={
           activeTab === 'dashboard' ||
           activeTab === 'strumenti-aspetto' ||
+          activeTab === 'strumenti-brand-logo' ||
           activeTab === 'strumenti-backup' ||
           activeTab === 'strumenti-profilo-test' ||
           activeTab === 'strumenti-backlog' ||
@@ -6834,8 +6831,7 @@ export default function App() {
         canInsertInstrument={Boolean(activePortfolio)}
         onOpenInsertModal={() => setInsertModalMode('choice')}
         activePortfolioAlertsCount={activePortfolioAlerts.length}
-        showProfiloTest={isDebugMode}
-        showBacklog={isStudioMode}
+        debugMode={debugMode}
         backupBadge={
           <BackupBadge
             backupMeta={backupMeta}
@@ -6848,6 +6844,7 @@ export default function App() {
         portfolioSelector={
           activeTab !== 'dashboard' &&
           activeTab !== 'strumenti-aspetto' &&
+          activeTab !== 'strumenti-brand-logo' &&
           activeTab !== 'strumenti-backup' &&
           activeTab !== 'strumenti-profilo-test' &&
           activeTab !== 'strumenti-backlog' &&
@@ -6933,6 +6930,12 @@ export default function App() {
           />
         ) : activeTab === 'strumenti-aspetto' ? (
           <StrumentiAspettoView tradingMode={isTradingView} />
+        ) : activeTab === 'strumenti-brand-logo' ? (
+          debugMode ? (
+            <StrumentiBrandLogoView tradingMode={isTradingView} />
+          ) : (
+            <StrumentiAspettoView tradingMode={isTradingView} />
+          )
         ) : activeTab === 'strumenti-backup' ? (
           <BackupSection
             backupMeta={backupMeta}
@@ -6944,13 +6947,13 @@ export default function App() {
             onRequestReset={() => setBackupResetConfirmOpen(true)}
           />
         ) : activeTab === 'strumenti-profilo-test' ? (
-          isDebugMode ? (
+          debugMode ? (
             <StrumentiProfiloTestView tradingMode={isTradingView} />
           ) : (
             <StrumentiAspettoView tradingMode={isTradingView} />
           )
         ) : activeTab === 'strumenti-backlog' ? (
-          isStudioMode ? (
+          debugMode ? (
             <StrumentiBacklogView tradingMode={isTradingView} />
           ) : (
             <StrumentiAspettoView tradingMode={isTradingView} />
@@ -7139,7 +7142,7 @@ export default function App() {
                   >
                     {/* KPI 1: Valore totale */}
                     <div
-                      className={`flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${
+                      className={`flex h-full flex-col justify-between rounded-xl border border-t-slate-200 border-r-slate-200 border-b-slate-200 border-l-4 border-l-blue-500 bg-white dark:border-t-slate-700 dark:border-r-slate-700 dark:border-b-slate-700 dark:border-l-blue-400 dark:bg-slate-800 ${
                         tradingMode ? 'p-2' : 'p-6'
                       }`}
                     >
@@ -7204,7 +7207,7 @@ export default function App() {
 
                     {/* KPI 2: Costo annuo totale */}
                     <div
-                      className={`flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${
+                      className={`flex h-full flex-col justify-between rounded-xl border border-t-slate-200 border-r-slate-200 border-b-slate-200 border-l-4 border-l-amber-500 bg-white dark:border-t-slate-700 dark:border-r-slate-700 dark:border-b-slate-700 dark:border-l-amber-400 dark:bg-slate-800 ${
                         tradingMode ? 'p-2' : 'p-6'
                       }`}
                     >
@@ -7261,7 +7264,15 @@ export default function App() {
 
                     {/* KPI 3: Performance vs benchmark */}
                     <div
-                      className={`flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${
+                      className={`flex h-full flex-col justify-between rounded-xl border border-t-slate-200 border-r-slate-200 border-b-slate-200 border-l-4 ${
+                        !hasActivePortfolio
+                          ? 'border-l-slate-400 dark:border-l-slate-400'
+                          : isBeatingBenchmark
+                            ? 'border-l-green-500 dark:border-l-green-400'
+                            : isTrailingBenchmark
+                              ? 'border-l-red-500 dark:border-l-red-400'
+                              : 'border-l-slate-400 dark:border-l-slate-400'
+                      } bg-white dark:border-t-slate-700 dark:border-r-slate-700 dark:border-b-slate-700 dark:bg-slate-800 ${
                         tradingMode ? 'p-2' : 'p-6'
                       }`}
                     >
@@ -7335,7 +7346,7 @@ export default function App() {
                       const absDeltaTerPct = Math.abs(deltaTerPct);
                       return (
                         <div
-                          className={`flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${
+                          className={`flex h-full flex-col justify-between rounded-xl border border-t-slate-200 border-r-slate-200 border-b-slate-200 border-l-4 border-l-purple-500 bg-white dark:border-t-slate-700 dark:border-r-slate-700 dark:border-b-slate-700 dark:border-l-purple-400 dark:bg-slate-800 ${
                             tradingMode ? 'p-2' : 'p-6'
                           }`}
                         >
