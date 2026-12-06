@@ -211,6 +211,20 @@ const PLACEHOLDER_TITLES: Record<'mercati' | 'notizie', string> = {
   notizie: 'Notizie',
 };
 
+function shouldShowDebugToggle(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.self !== window.top) return true;
+  } catch {
+    return true;
+  }
+  try {
+    return window.location.search.includes('debug=true');
+  } catch {
+    return false;
+  }
+}
+
 export function AppShell({
   activeTab,
   navigationKey = 0,
@@ -495,6 +509,7 @@ export function AppShell({
     }
 
     if (activeMacroArea === 'strumenti') {
+      const showDebugToggle = shouldShowDebugToggle();
       const visibleStrumentiItems = debugMode
         ? STRUMENTI_NAV_ITEMS
         : STRUMENTI_NAV_ITEMS.filter((item) => !item.debugOnly);
@@ -507,59 +522,63 @@ export function AppShell({
           }
           className="flex h-full flex-1 flex-col items-center gap-2 overflow-y-auto p-2"
         >
-          <button
-            type="button"
-            role="switch"
-            aria-checked={storedDebugMode}
-            aria-label="Modalità Debug"
-            title={
-              storedDebugMode
-                ? 'Modalità Debug attiva (clicca per disattivare)'
-                : 'Modalità Debug disattiva (clicca per attivare)'
-            }
-            onClick={() => setDebugMode(!storedDebugMode)}
-            className={`relative flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:focus-visible:outline-[#C4A55A] ${
-              isMobileDrawer
-                ? 'min-h-20 w-full px-1.5 py-2'
-                : 'min-h-20 w-full px-1 py-2 lg:px-1.5'
-            } ${
-              storedDebugMode
-                ? 'border-amber-300 bg-amber-50 font-semibold text-amber-900 shadow-xs dark:border-[#C4A55A]/50 dark:bg-[#C4A55A]/15 dark:text-[#C4A55A]'
-                : 'border-slate-200 bg-white/70 text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-1.5">
-              <Bug
-                size={16}
-                strokeWidth={2}
-                className={
+          {showDebugToggle && (
+            <>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={storedDebugMode}
+                aria-label="Modalità Debug"
+                title={
                   storedDebugMode
-                    ? 'shrink-0 text-amber-700 dark:text-[#C4A55A]'
-                    : 'shrink-0 text-slate-500 dark:text-slate-400'
+                    ? 'Modalità Debug attiva (clicca per disattivare)'
+                    : 'Modalità Debug disattiva (clicca per attivare)'
                 }
-                aria-hidden={true}
-              />
-              <span
-                aria-hidden="true"
-                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                onClick={() => setDebugMode(!storedDebugMode)}
+                className={`relative flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:focus-visible:outline-[#C4A55A] ${
+                  isMobileDrawer
+                    ? 'min-h-20 w-full px-1.5 py-2'
+                    : 'min-h-20 w-full px-1 py-2 lg:px-1.5'
+                } ${
                   storedDebugMode
-                    ? 'bg-amber-500 dark:bg-[#C4A55A]'
-                    : 'bg-slate-300 dark:bg-slate-600'
+                    ? 'border-amber-300 bg-amber-50 font-semibold text-amber-900 shadow-xs dark:border-[#C4A55A]/50 dark:bg-[#C4A55A]/15 dark:text-[#C4A55A]'
+                    : 'border-slate-200 bg-white/70 text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-slate-100'
                 }`}
               >
-                <span
-                  className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-xs transition-transform ${
-                    storedDebugMode ? 'translate-x-3.5' : 'translate-x-0.5'
-                  }`}
-                />
-              </span>
-            </div>
-            <span className={tileLabelClass}>Modalità Debug</span>
-          </button>
-          <div
-            className="w-full border-t border-slate-200 dark:border-slate-700"
-            role="separator"
-          />
+                <div className="flex items-center gap-1.5">
+                  <Bug
+                    size={16}
+                    strokeWidth={2}
+                    className={
+                      storedDebugMode
+                        ? 'shrink-0 text-amber-700 dark:text-[#C4A55A]'
+                        : 'shrink-0 text-slate-500 dark:text-slate-400'
+                    }
+                    aria-hidden={true}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                      storedDebugMode
+                        ? 'bg-amber-500 dark:bg-[#C4A55A]'
+                        : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-xs transition-transform ${
+                        storedDebugMode ? 'translate-x-3.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </span>
+                </div>
+                <span className={tileLabelClass}>Modalità Debug</span>
+              </button>
+              <div
+                className="w-full border-t border-slate-200 dark:border-slate-700"
+                role="separator"
+              />
+            </>
+          )}
           {visibleStrumentiItems.map((item) => {
             const Icon = item.icon;
             const isActive = !isPlaceholderView && activeTab === item.id;
