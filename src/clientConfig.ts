@@ -15,13 +15,13 @@ export const DEFAULT_COPYRIGHT =
   '© 2026 Analizzatore di Portafoglio. Tutti i diritti riservati.';
 
 export const clientConfig: ClientConfig = {
-  logoUrl: '', // DataURL o percorso (es. '/logo-cliente.png')
-  logoHeight: 32, // px
-  mottoBanner: '', // Sottotitolo del banner (se vuoto, usa il default)
-  mottoFooter: '', // Motto del footer (se vuoto, usa il default)
+  logoUrl: '/logo.png',
+  logoHeight: 64,
+  mottoBanner: 'Analisi personale investimenti',
+  mottoFooter: '',
   copyright: DEFAULT_COPYRIGHT,
-  companyLine: '', // Riga azienda (opzionale)
-  contactLine: '', // Riga contatti (opzionale)
+  companyLine: '',
+  contactLine: '',
 };
 
 export const LOGO_BANNER_STORAGE_KEY = 'logo_banner_url';
@@ -47,7 +47,6 @@ export function getStoredBannerLogo(): string {
 export function setStoredBannerLogo(dataUrl: string | null): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    // Rimuovi eventuale chiave legacy per evitare duplicati e quota exceeded
     window.localStorage.removeItem(CUSTOM_LOGO_STORAGE_KEY);
     if (dataUrl && dataUrl.trim().length > 0) {
       window.localStorage.setItem(LOGO_BANNER_STORAGE_KEY, dataUrl.trim());
@@ -110,11 +109,6 @@ export function setStoredSyncFooter(enabled: boolean): void {
   }
 }
 
-/**
- * Converte clientConfig.logoHeight (px) in classi Tailwind responsive per il banner:
- * - Mobile: 40px (h-10)
- * - Desktop (sm+): almeno 64px (sm:h-16), fino a 72px (sm:h-[72px]) se configurato più grande
- */
 export function getLogoHeightClass(heightPx: number): string {
   const numeric = Number.isFinite(heightPx) ? Math.round(heightPx) : 64;
   const desktopClass =
