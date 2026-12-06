@@ -14,12 +14,8 @@ export const DEFAULT_FOOTER_MOTTO =
 export const DEFAULT_COPYRIGHT =
   '© 2026 Analizzatore di Portafoglio. Tutti i diritti riservati.';
 
-// ⚠️ INCOLLA QUI IL TUO LOGO (DataURL base64)
-export const LOGO_BANNER_DATAURL = ''; // Es. 'data:image/png;base64,iVBORw0KG...'
-export const LOGO_FOOTER_DATAURL = ''; // Es. 'data:image/png;base64,iVBORw0KG...'
-
 export const clientConfig: ClientConfig = {
-  logoUrl: LOGO_BANNER_DATAURL,
+  logoUrl: './logo.png',
   logoHeight: 64,
   mottoBanner: 'Analisi personale investimenti',
   mottoFooter: '',
