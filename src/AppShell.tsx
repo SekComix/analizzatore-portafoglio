@@ -510,7 +510,8 @@ export function AppShell({
 
     if (activeMacroArea === 'strumenti') {
       const showDebugToggle = shouldShowDebugToggle();
-      const visibleStrumentiItems = debugMode
+      const showDebugItems = showDebugToggle && debugMode;
+      const visibleStrumentiItems = showDebugItems
         ? STRUMENTI_NAV_ITEMS
         : STRUMENTI_NAV_ITEMS.filter((item) => !item.debugOnly);
       return (
